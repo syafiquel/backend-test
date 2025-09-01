@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MQTT Subscriber</title>
+    <style>
+        body { font-family: sans-serif; }
+        .form-group { margin-bottom: 10px; }
+        #messages { margin-top: 20px; padding: 10px; border: 1px solid #ccc; min-height: 100px; }
+    </style>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+    <h1>MQTT Subscriber</h1>
+    <div class="form-group">
+        <label for="topic">Topic:</label>
+        <input type="text" id="topic" value="test/topic">
+    </div>
+    <button id="subscribeBtn">Subscribe</button>
+    <h2>Status</h2>
+    <div id="status"></div>
+    <h2>Messages</h2>
+    <div id="messages"></div>
+
+    <script>
+        const statusDiv = document.getElementById('status');
+        const topicInput = document.getElementById('topic');
+        const subscribeBtn = document.getElementById('subscribeBtn');
+        const messagesDiv = document.getElementById('messages');
+
+        const url = 'wss://solution1.local/mqtt/server';
+        const client = mqtt.connect(url);
+
+        client.on('connect', function () {
+            statusDiv.textContent = 'Connected to broker';
+        });
+
+        client.on('error', function (error) {
+            statusDiv.textContent = 'Connection error: ' + error;
+        });
+
+        subscribeBtn.addEventListener('click', function () {
+            const topic = topicInput.value;
+            if (topic) {
+                client.subscribe(topic, function (err) {
+                    if (!err) {
+                        statusDiv.textContent = `Subscribed to topic "${topic}"`;
+                    } else {
+                        statusDiv.textContent = 'Subscription error: ' + err;
+                    }
+                });
+            }
+        });
+
+        client.on('message', function (topic, message) {
+            const messageElement = document.createElement('div');
+            messageElement.textContent = `Received on topic "${topic}": ${message.toString()}`;
+            messagesDiv.appendChild(messageElement);
+        });
+    </script>
+</body>
+</html>

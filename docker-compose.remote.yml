@@ -1,0 +1,42 @@
+version: '3.8'
+
+services:
+  php-fpm:
+    build: ./php-fpm
+    volumes:
+      - ./app:/var/www/html
+    environment:
+      - APP_ENV=production
+
+  nginx:
+    build: ./nginx
+    environment:
+      - MOSQUITTO_URL=wss://remote-mosquitto.example.com:8883   # For remote
+      - DOMAIN=${DOMAIN}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./app:/var/www/html:ro
+      - ./public:/usr/share/nginx/html:ro
+      - ./nginx/nginx.conf.template:/etc/nginx/nginx.conf.template:ro
+      - ./certs:/etc/letsencrypt/live
+      - ./acme:/var/www/certbot
+    depends_on:
+      - certbot
+    profiles:
+      - production
+
+  certbot:
+    build: ./certbot
+    volumes:
+      - ./certs:/etc/letsencrypt/live
+      - ./acme:/var/www/certbot
+    environment:
+      - EMAIL=${EMAIL}
+      - DOMAIN=${DOMAIN}
+      - ENVIRONMENT=SERVER
+    command: >
+      sh -c "
+        /certbot-init.sh
+      "

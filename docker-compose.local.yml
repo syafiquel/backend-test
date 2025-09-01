@@ -1,0 +1,97 @@
+version: '3.8'
+
+services:
+  php-fpm:
+    build: ./php-fpm
+    container_name: php-fpm
+    volumes:
+      - ./app:/var/www/html
+    environment:
+      - APP_ENV=production
+    networks:
+      - app-network
+
+  # nginx-bootstrap:
+  #   image: nginx:alpine
+  #   container_name: nginx-bootstrap
+  #   ports:
+  #     - "80:80"
+  #   volumes:
+  #     - ./acme:/var/www/certbot:ro
+  #     - ./nginx/nginx-tmp.conf:/etc/nginx/conf.d/default.conf:ro
+  #   command: >
+  #     sh -c "
+  #       echo 'Starting bootstrap nginx for ACME challenge...'
+  #       nginx -g 'daemon off;'
+  #     "
+  #   networks:
+  #     - app-network
+
+  nginx:
+    build: ./nginx
+    container_name: nginx
+    environment:
+      - PHP_FPM_SERVICE_URL=php-fpm:9000
+      - MOSQUITTO_SERVICE_URL=https://mosquitto:8883
+      - MOSQUITTO_URL=https://mosquitto:8883   # For local
+      - MOSQUITTO_URL_WSS=wss://solution1.local/mqtt/server     
+      - DOMAIN=solution1.local
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./app:/var/www/html:ro
+      - ./public:/usr/share/nginx/html:ro
+      - ./nginx/nginx.conf.template:/etc/nginx/nginx.conf.template:ro
+      - ./certs:/etc/letsencrypt/live
+      - ./acme:/var/www/certbot
+    command: /bin/sh -c "envsubst < /etc/nginx/nginx.conf.template > /etc/nginx/conf.d/default.conf && nginx -g 'daemon off;'"
+    networks:
+      - app-network
+    depends_on:
+      certbot-init:
+        condition: service_completed_successfully
+      mosquitto:
+        condition: service_started
+      php-fpm:
+        condition: service_started
+
+  certbot-init:
+    build: ./certbot
+    container_name: certbot-init
+    volumes:
+      - ./certs:/etc/letsencrypt/live
+      - ./acme:/var/www/certbot
+    environment:
+      - EMAIL=syafiqulsyazwan@gmail.com
+      - DOMAIN=solution1.local
+      - ENVIRONMENT=LOCAL
+    # depends_on:
+    #   - nginx-bootstrap
+    command: >
+      sh -c "
+        /certbot-init.sh
+      "
+    networks:
+      - app-network
+
+  mosquitto:
+    build: ./mosquitto
+    container_name: mosquitto
+    ports:
+      - "8883:8883"
+    environment:
+      - DOMAIN=solution1.local
+    volumes:
+      - ./mosquitto/mosquitto.conf.template:/mosquitto/config/mosquitto.conf.template:ro
+      - ./certs:/etc/letsencrypt/live
+    entrypoint: ["/mosquitto-init.sh"]
+    networks:
+      - app-network
+    depends_on:
+      certbot-init:
+        condition: service_completed_successfully
+
+networks:
+  app-network:
+    driver: bridge

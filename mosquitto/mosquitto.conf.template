@@ -1,0 +1,10 @@
+listener 1883
+listener 8883
+protocol websockets
+socket_domain ipv4
+
+cafile /etc/letsencrypt/live/${DOMAIN}/fullchain.pem
+certfile /etc/letsencrypt/live/${DOMAIN}/cert.pem
+keyfile /etc/letsencrypt/live/${DOMAIN}/privkey.pem
+
+allow_anonymous true

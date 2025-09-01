@@ -1,0 +1,61 @@
+user  nginx;
+worker_processes  auto;
+
+events { worker_connections 1024; }
+
+http {
+    include       mime.types;
+    default_type  application/octet-stream;
+
+
+    server {
+        listen 80;
+        server_name ${DOMAIN};
+        return 301 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl;
+        server_name ${DOMAIN};
+
+        ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+        ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+
+        root /var/www/html/public;
+        index index.php index.html;
+
+        location / {
+            try_files $uri $uri/ /index.php?$query_string;
+        }
+
+        location /mqtt/client/subscriber {
+            alias /usr/share/nginx/html/mqtt_wss_subscriber.html;
+            default_type text/html;
+        }
+
+        location /mqtt/client/publisher {
+            alias /usr/share/nginx/html/mqtt_wss_publisher.html;
+            default_type text/html;
+        }
+
+        location ~ \.php$ {
+            fastcgi_pass ${PHP_FPM_SERVICE_URL};
+            fastcgi_index index.php;
+            fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+            include fastcgi_params;
+        }
+
+        location /mqtt/server {
+            proxy_pass ${MOSQUITTO_SERVICE_URL};
+            proxy_ssl_certificate /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+            proxy_ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+        }
+
+        location /.well-known/acme-challenge/ {
+            root /var/www/certbot;
+            try_files $uri $uri/ =404;
+        }
+    }
+}

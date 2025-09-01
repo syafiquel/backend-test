@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>MQTT Publisher</title>
+    <style>
+        body { font-family: sans-serif; }
+        .form-group { margin-bottom: 10px; }
+    </style>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+    <h1>MQTT Publisher</h1>
+    <div class="form-group">
+        <label for="topic">Topic:</label>
+        <input type="text" id="topic" value="test/topic">
+    </div>
+    <div class="form-group">
+        <label for="message">Message:</label>
+        <input type="text" id="message" value="Hello, MQTT!">
+    </div>
+    <button id="publishBtn">Publish</button>
+    <h2>Status</h2>
+    <div id="status"></div>
+
+    <script>
+        const statusDiv = document.getElementById('status');
+        const topicInput = document.getElementById('topic');
+        const messageInput = document.getElementById('message');
+        const publishBtn = document.getElementById('publishBtn');
+
+        const url = 'wss://solution1.local/mqtt/server';
+        const client = mqtt.connect(url);
+
+        client.on('connect', function () {
+            statusDiv.textContent = 'Connected to broker';
+        });
+
+        client.on('error', function (error) {
+            statusDiv.textContent = 'Connection error: ' + error;
+        });
+
+        publishBtn.addEventListener('click', function () {
+            const topic = topicInput.value;
+            const message = messageInput.value;
+            if (topic && message) {
+                client.publish(topic, message);
+                statusDiv.textContent = `Published "${message}" to topic "${topic}"`;
+            }
+        });
+    </script>
+</body>
+</html>
